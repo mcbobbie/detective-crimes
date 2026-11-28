@@ -1,0 +1,9 @@
+node_modules/
+dist/
+android/out/
+*.jks
+*.keystore
+*.apk
+playwright-report/
+test-results/
+.DS_Store

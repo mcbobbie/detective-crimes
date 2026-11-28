@@ -1,0 +1,28 @@
+{
+  "name": "deductive-crimes",
+  "version": "1.0.0",
+  "description": "Offline spatial logic mysteries",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs",
+    "lint": "eslint .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-isolation=none test/*.test.mjs",
+    "test:browser": "playwright test",
+    "test:puzzles": "node scripts/validate.mjs",
+    "build:android": "bash android/build-apk.sh"
+  },
+  "keywords": [],
+  "license": "MIT",
+  "type": "module",
+  "devDependencies": {
+    "@fontsource-variable/cormorant-garamond": "5.3.0",
+    "@fontsource-variable/dm-sans": "5.3.0",
+    "@playwright/test": "1.61.1",
+    "eslint": "9.39.1",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

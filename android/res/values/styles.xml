@@ -1,0 +1,11 @@
+<resources>
+  <style name="CasebookBase" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:fontFamily">sans</item>
+    <item name="android:windowBackground">#18333D</item>
+    <item name="android:statusBarColor">#18333D</item>
+    <item name="android:navigationBarColor">#18333D</item>
+    <item name="android:windowLightStatusBar">false</item>
+    <item name="android:windowLightNavigationBar">false</item>
+  </style>
+  <style name="CasebookTheme" parent="@style/CasebookBase"/>
+</resources>
