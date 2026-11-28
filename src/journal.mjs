@@ -21,21 +21,21 @@ function connect() {
   });
   return opened;
 }
-export async function readJournal() {
+export async function readJournal(key = MAIN) {
   const database = await connect();
   return new Promise((resolve, reject) => {
-    const request = database.transaction(STORE).objectStore(STORE).get(MAIN);
+    const request = database.transaction(STORE).objectStore(STORE).get(key);
     request.onsuccess = () =>
       resolve(typeof request.result === 'string' ? request.result : undefined);
     request.onerror = () => reject(request.error);
   });
 }
 /** @param {string} text */
-export async function writeJournal(text) {
+export async function writeJournal(text, key = MAIN) {
   const database = await connect();
   await new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE, 'readwrite');
-    transaction.objectStore(STORE).put(text, MAIN);
+    transaction.objectStore(STORE).put(text, key);
     transaction.oncomplete = () => resolve(undefined);
     transaction.onabort = () => reject(transaction.error);
     transaction.onerror = () => reject(transaction.error);

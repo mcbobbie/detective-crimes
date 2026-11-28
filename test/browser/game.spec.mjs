@@ -414,3 +414,48 @@ test('training checks answers, launches a practice case, and restores IndexedDB 
   await expect(page.locator('#clock')).toHaveCount(0);
   await expect(square(page, cell)).toHaveClass(/selected-cell/);
 });
+
+test('a locally validated reserve survives an offline restart', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext();
+  let page = await context.newPage();
+  await page.goto(baseURL);
+  await expect(page.getByText('Offline ready', { exact: true })).toBeVisible();
+  let reservedSeed = '';
+  await expect.poll(
+    async () => {
+      reservedSeed = await page.evaluate(async () => {
+        const stored = await new Promise((resolve, reject) => {
+          const opening = indexedDB.open('deductive-crimes');
+          opening.onerror = () => reject(opening.error);
+          opening.onsuccess = () => {
+            const db = opening.result;
+            const request = db
+              .transaction('casebook')
+              .objectStore('casebook')
+              .get('validated-reserve-dc1');
+            request.onerror = () => reject(request.error);
+            request.onsuccess = () => {
+              db.close();
+              resolve(request.result);
+            };
+          };
+        });
+        return JSON.parse(stored ?? '[]').find((p) => p.level === 0)?.seed ?? '';
+      });
+      return reservedSeed;
+    },
+    { timeout: 12000 },
+  ).toMatch(/^dc1\//);
+  await context.setOffline(true);
+  await page.close();
+  page = await context.newPage();
+  await page.goto(baseURL);
+  await loaded(page);
+  await deskTab(page, 'Unlimited');
+  await page.getByRole('button', { name: 'Generate case', exact: true }).click();
+  expect((await active(page)).key).toBe(reservedSeed);
+  await context.close();
+});

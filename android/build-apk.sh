@@ -19,9 +19,10 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/assets/site" "$work/dex"
 cp -a dist/. "$work/assets/site/"
 rm -f "$work/assets/site/sw.js" "$work/assets/site/.nojekyll"
-manifest_args=()
+manifest=android/AndroidManifest.xml
 if [[ "$mode" == preview ]]; then
-  manifest_args+=(--rename-manifest-package com.deductivecrimes.casebook.preview)
+  manifest="$work/AndroidManifest.xml"
+  sed 's/package="com\.deductivecrimes\.casebook"/package="com.deductivecrimes.casebook.preview"/' android/AndroidManifest.xml > "$manifest"
   if [[ -z "${DC_ANDROID_KEYSTORE:-}" ]]; then
     export DC_ANDROID_KEYSTORE="$work/preview.p12"
     export DC_ANDROID_KEY_ALIAS=casebook-preview
@@ -37,9 +38,9 @@ fi
 : "${DC_ANDROID_STORE_PASSWORD:?Set the signing store password}"
 : "${DC_ANDROID_KEY_PASSWORD:?Set the signing key password}"
 "$tools/aapt2" compile --dir android/res -o "$work/res.zip"
-"$tools/aapt2" link -I "$platform" --manifest android/AndroidManifest.xml -A "$work/assets" \
+"$tools/aapt2" link -I "$platform" --manifest "$manifest" -A "$work/assets" \
   --min-sdk-version 26 --target-sdk-version 35 --version-code "$version_code" --version-name "$version" \
-  "${manifest_args[@]}" -o "$work/unsigned.apk" "$work/res.zip"
+  -o "$work/unsigned.apk" "$work/res.zip"
 javac --release 8 -classpath "$platform" -d "$work/classes" android/src/MainActivity.java
 mapfile -t classes < <(find "$work/classes" -name '*.class')
 "$tools/d8" --lib "$platform" --min-api 26 --output "$work/dex" "${classes[@]}"

@@ -66,6 +66,7 @@ let storageIssue = '';
 let campaign = [];
 /** @type {Map<number,import('./engine.mjs').Puzzle>} */
 const reserve = new Map();
+const RESERVE_KEY = 'validated-reserve-dc1';
 /** @type {Worker|null} */
 let worker = null;
 let generationId = 0;
@@ -238,6 +239,21 @@ function stopWorker() {
   worker = null;
   clearTimeout(timeoutId);
 }
+async function loadReserve() {
+  try {
+    const text = await readJournal(RESERVE_KEY);
+    const puzzles = /** @type {import('./engine.mjs').Puzzle[]} */ (JSON.parse(text ?? '[]'));
+    if (!Array.isArray(puzzles)) return;
+    for (const puzzle of puzzles.slice(0, 6)) {
+      if (puzzle?.seed?.startsWith('dc1/') && LEVELS[puzzle.level] && !save.cases[puzzle.seed]) {
+        reserve.set(puzzle.level, puzzle);
+      }
+    }
+  } catch { /* A new reserve can always be built on this device. */ }
+}
+function persistReserve() {
+  void writeJournal(JSON.stringify([...reserve.values()]), RESERVE_KEY).catch(() => {});
+}
 function queueReserve() {
   clearTimeout(reserveTimer);
   if (reserve.size >= 6 || generating || document.hidden) return;
@@ -250,6 +266,7 @@ function queueReserve() {
       { level },
       (puzzle) => {
         reserve.set(level, puzzle);
+        persistReserve();
         countSinceReserve = 0;
         queueReserve();
       },
@@ -298,8 +315,8 @@ function makeCase(
 }
 function unlimited(/** @type {number} */ level) {
   const ready = reserve.get(level);
-  if (ready) {
-    reserve.delete(level);
+  if (reserve.delete(level)) persistReserve();
+  if (ready && !save.cases[ready.seed]) {
     showCase(ready, 'Unlimited');
     queueReserve();
   } else makeCase(`dc1/${secureId()}`, { level }, 'Unlimited');
@@ -1317,6 +1334,7 @@ async function offline() {
 }
 async function init() {
   await loadSave();
+  await loadReserve();
   if (save.active) {
     candidateView = save.settings.assist;
     render();

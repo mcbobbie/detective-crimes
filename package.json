@@ -1,6 +1,6 @@
 {
   "name": "deductive-crimes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Offline spatial logic mysteries",
   "scripts": {
     "build": "node scripts/build.mjs",

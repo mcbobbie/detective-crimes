@@ -23,6 +23,10 @@ async function until(run, label, timeout = 25_000) {
   } while (Date.now() < end);
   throw new Error('Timed out: ' + label, { cause: latest });
 }
+function launch() {
+  const result = adb('shell', 'am', 'start', '--user', '0', '-W', '-n', activity);
+  assert.match(result, /Status: ok/, result);
+}
 async function page() {
   const target = await until(async () => {
     const pid = adb('shell', 'pidof', packageName);
@@ -122,9 +126,13 @@ assert.equal(
   adb('shell', 'settings', 'get', 'global', 'airplane_mode_on'),
   '1',
 );
+await until(
+  () => /Wi-?Fi is disabled/i.test(adb('shell', 'cmd', 'wifi', 'status')),
+  'Wi-Fi radio disabled',
+);
 adb('install', '-r', apk);
-adb('shell', 'pm', 'clear', packageName);
-adb('shell', 'am', 'start', '-n', activity);
+assert.equal(adb('shell', 'pm', 'clear', '--user', '0', packageName), 'Success');
+launch();
 let web = await page();
 try {
   const start = await web.save();
@@ -147,8 +155,8 @@ try {
   const solved = await web.save();
   assert(solved.results[fresh.active]);
   web.close();
-  adb('shell', 'am', 'force-stop', packageName);
-  adb('shell', 'am', 'start', '-n', activity);
+  adb('shell', 'am', 'force-stop', '--user', '0', packageName);
+  launch();
   web = await page();
   const restored = await web.save();
   assert.equal(restored.active, fresh.active);

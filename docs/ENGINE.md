@@ -34,7 +34,7 @@ Deduction records contain the clue, technique, character, removed squares and de
 
 ## Offline operation and data
 
-- New investigations run in a cancellable module Web Worker. While the app is visible and idle, it prepares at most one ready case per difficulty to make subsequent requests immediate.
+- New investigations run in a cancellable module Web Worker. While the app is visible and idle, it prepares at most one ready case per difficulty. The validated reserve is stored in IndexedDB so it is available after an offline restart.
 - The build hashes the assets, then generates a service worker that installs only after all assets have cached. The previous asset cache remains available while an already-open window still uses it. The app verifies the active cache before reporting **Offline ready**.
 - Progress uses IndexedDB with a small, synchronous local storage recovery copy for ordinary saves. Snapshots include a monotonic revision and a format version. The active board, cases, history, completed results and preferences live inside the same portable backup format.
 - The Android shell serves its APK assets under a fixed private HTTPS origin inside the WebView. It intercepts asset loads locally and omits Android’s internet permission. The platform file picker handles backup import and export.
