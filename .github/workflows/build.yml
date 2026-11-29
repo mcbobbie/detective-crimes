@@ -131,9 +131,12 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: node scripts/android-smoke.mjs android/out/preview/*.apk
-      - if: failure()
-        run: adb logcat -d -t 500 | rg -i 'casebook|chromium|webview|AndroidRuntime' || true
+          script: >-
+            bash -c 'node scripts/android-smoke.mjs android/out/preview/*.apk || {
+            result=$?;
+            timeout 12s adb logcat -d -t 500 | rg -i "casebook|chromium|webview|AndroidRuntime" || true;
+            exit "$result";
+            }'
 
   preview-release:
     if: startsWith(github.ref, 'refs/tags/preview-')

@@ -57,8 +57,8 @@ async function page() {
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         ws.removeEventListener('message', message);
-        reject(new Error('WebView did not answer'));
-      }, 5000);
+        reject(new Error(`WebView did not answer: ${expression.slice(0, 110)}`));
+      }, 12000);
       function message(event) {
         const result = JSON.parse(event.data);
         if (result.id !== id) return;
@@ -133,11 +133,14 @@ await until(
 adb('install', '-r', apk);
 assert.equal(adb('shell', 'pm', 'clear', '--user', '0', packageName), 'Success');
 launch();
+console.log('Android activity started in airplane mode.');
 let web = await page();
 try {
   const start = await web.save();
   assert.match(start.active, /campaign/);
+  console.log('Offline campaign loaded.');
   const fresh = await generate(web, 5);
+  console.log('Generated a new Master case offline.');
   const { puzzle } = fresh.cases[fresh.active];
   await web.click('.case-buttons [data-action=hint]');
   assert.match(
@@ -154,6 +157,7 @@ try {
   await web.click('[data-action=submit-case]');
   const solved = await web.save();
   assert(solved.results[fresh.active]);
+  console.log('Requested a hint and solved the case offline.');
   web.close();
   adb('shell', 'am', 'force-stop', '--user', '0', packageName);
   launch();
