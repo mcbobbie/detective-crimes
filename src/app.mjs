@@ -105,7 +105,7 @@ const difficultyOptions = (value = 0) =>
     (label, i) =>
       `<option value="${i}"${i === value ? ' selected' : ''}>${label}</option>`,
   ).join('');
-function persist() {
+function persist(durable = false) {
   save.revision = Math.max(Date.now(), save.revision + 1);
   const text = serialize(save);
   let mirrored = false;
@@ -117,7 +117,7 @@ function persist() {
   } catch {
     /* IndexedDB remains available even if the quick recovery copy fills up. */
   }
-  void writeJournal(text)
+  return writeJournal(text, undefined, durable)
     .then(() => {
       storageIssue = '';
     })
@@ -808,11 +808,11 @@ function check() {
     'check',
   );
 }
-function submit() {
+async function submit() {
   const file = current();
   const suspect = Number(read('accusation'));
   const feedback = document.querySelector('#check-message');
-  if (!feedback || !file) return;
+  if (!feedback || !file || file.solved) return;
   if (suspect < 1) {
     feedback.textContent = 'Choose a suspect first.';
     return;
@@ -820,12 +820,12 @@ function submit() {
   edit(file, (board) => {
     board.suspect = suspect;
   });
-  persist();
   const assignment = /** @type {number[]} */ (file.board.placements);
   if (
     !matches(file.puzzle, assignment) ||
     murderer(file.puzzle, assignment) !== suspect
   ) {
+    void persist();
     feedback.textContent =
       'The scene and accusation do not agree with all the evidence. Revisit your reconstruction.';
     return;
@@ -841,10 +841,13 @@ function submit() {
     date: localDate(),
     types: [...new Set(result.steps.map((s) => s.type))],
   };
-  persist();
+  feedback.textContent = 'Saving case…';
+  await persist(true);
+  if (current() !== file) return;
   activeHint = null;
   notice = '';
   render();
+  if (!dialog.open || dialogName !== 'check') return;
   openDialog(
     'Case closed',
     `<div class="feature-card solved-card"><span class="heading-icon">${icon('check')}</span><h3>${escape(file.puzzle.people[suspect].name)} was the murderer.</h3><p>${escape(METHODS[file.puzzle.method])}</p><p>${save.settings.timer ? time(file.elapsed) + ' · ' : ''}${file.hints} hint${file.hints === 1 ? '' : 's'} used</p></div>
@@ -1126,7 +1129,7 @@ document.addEventListener('click', (event) => {
   else if (action === 'next-case') nextCase();
   else if (action === 'hint') showHint();
   else if (action === 'check') check();
-  else if (action === 'submit-case') submit();
+  else if (action === 'submit-case') void submit();
   else if (action === 'explanation') explanation();
   else if (action === 'install') install();
   else if (action === 'export') exportBackup();

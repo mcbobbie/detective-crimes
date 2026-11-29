@@ -31,10 +31,12 @@ export async function readJournal(key = MAIN) {
   });
 }
 /** @param {string} text */
-export async function writeJournal(text, key = MAIN) {
+export async function writeJournal(text, key = MAIN, durable = false) {
   const database = await connect();
   await new Promise((resolve, reject) => {
-    const transaction = database.transaction(STORE, 'readwrite');
+    const transaction = database.transaction(STORE, 'readwrite', {
+      durability: durable ? 'strict' : 'default',
+    });
     transaction.objectStore(STORE).put(text, key);
     transaction.oncomplete = () => resolve(undefined);
     transaction.onabort = () => reject(transaction.error);

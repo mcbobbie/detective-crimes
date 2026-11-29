@@ -50,6 +50,7 @@ jobs:
       pages: write
       id-token: write
       contents: read
+      actions: read
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -65,8 +66,23 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
+          name: github-pages-${{ github.run_attempt }}
+      - name: Wait for Pages artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in {1..8}; do
+            count=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" -f "name=$PAGES_ARTIFACT" --jq '.total_count')
+            if [[ "$count" == 1 ]]; then exit 0; fi
+            sleep 3
+          done
+          echo 'Pages artifact is missing from the Actions API.' >&2
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
   android:
     needs: quality
@@ -134,7 +150,7 @@ jobs:
           script: >-
             bash -c 'node scripts/android-smoke.mjs android/out/preview/*.apk || {
             result=$?;
-            timeout 12s adb logcat -d -t 500 | rg -i "casebook|chromium|webview|AndroidRuntime" || true;
+            timeout 12s adb logcat -d -t 500 | grep -Ei "casebook|chromium|webview|AndroidRuntime" || true;
             exit "$result";
             }'
 

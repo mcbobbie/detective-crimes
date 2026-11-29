@@ -156,6 +156,10 @@ try {
   await web.click('.case-buttons [data-action=check]');
   await web.select('#accusation', String(murderer(puzzle, answer)));
   await web.click('[data-action=submit-case]');
+  await until(
+    () => web.evaluate("document.querySelector('#dialog-title')?.textContent === 'Case closed'"),
+    'saved case completion',
+  );
   const solved = await web.save();
   assert(solved.results[fresh.active]);
   console.log('Requested a hint and solved the case offline.');
