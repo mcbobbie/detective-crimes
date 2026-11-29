@@ -23,7 +23,7 @@ To transfer progress between Android and the web, use **Settings → Export back
 
 ## GitHub setup for maintainers
 
-After the repository is connected, select **GitHub Actions** under **Settings → Pages → Source**. The build workflow deploys Pages on pushes to `main` and also supports **Run workflow**. The preview APK is available in the successful run’s **Artifacts** section.
+After the repository is connected, select **GitHub Actions** under **Settings → Pages → Source**. The build workflow deploys Pages on pushes to `main` and also supports **Run workflow**. The preview APK is available in the successful run’s **Artifacts** section. A `preview-<major>.<minor>.<patch>` tag publishes a public prerelease after its offline emulator test passes.
 
 For stable release signing, a maintainer provisions one Android signing keystore and adds four repository Actions secrets. Use the same keystore and alias for every release and keep a private recovery copy.
 
