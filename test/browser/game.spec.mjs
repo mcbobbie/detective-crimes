@@ -475,6 +475,18 @@ test('touch drag adds a candidate and holding commits the selected person', asyn
   });
   try {
     const page = await context.newPage();
+    await page.addInitScript(() => {
+      const post = ServiceWorker.prototype.postMessage;
+      ServiceWorker.prototype.postMessage = function (message, transfer) {
+        if (message !== 'verify') return post.call(this, message, transfer);
+        document.documentElement.dataset.offlineVerification = 'pending';
+        window.addEventListener(
+          'verify-offline-test',
+          () => post.call(this, message, transfer),
+          { once: true },
+        );
+      };
+    });
     await page.goto(baseURL);
     await loaded(page);
     const { file } = await active(page);
@@ -495,7 +507,7 @@ test('touch drag adds a candidate and holding commits the selected person', asyn
         touchPoints: point ? [point] : [],
       });
     }
-    async function drop(personIndex, cell) {
+    async function drop(personIndex, cell, verifyOffline = false) {
       const from = await center(
         page.locator(`[data-note-drag="${personIndex}"]`),
       );
@@ -506,6 +518,14 @@ test('touch drag adds a candidate and holding commits the selected person', asyn
         y: (from.y + to.y) / 2,
       });
       await touch('touchMove', to);
+      if (verifyOffline) {
+        await page.evaluate(() =>
+          window.dispatchEvent(new Event('verify-offline-test')),
+        );
+        await expect(
+          page.getByText('Offline ready', { exact: true }),
+        ).toBeVisible();
+      }
       if (cell !== blocked)
         await expect(square(page, cell)).toHaveClass(/gesture-target/);
       await touch('touchEnd');
@@ -514,7 +534,11 @@ test('touch drag adds a candidate and holding commits the selected person', asyn
     expect((await active(page)).file.board.notes[second]).toEqual([0]);
     expect((await active(page)).file.board.placements[0]).toBeNull();
 
-    await drop(1, first);
+    await expect(page.locator('html')).toHaveAttribute(
+      'data-offline-verification',
+      'pending',
+    );
+    await drop(1, first, true);
     await expect(
       square(page, first).locator('.candidate-portrait'),
     ).toHaveCount(1);

@@ -550,6 +550,13 @@ function header() {
     </nav>
   </div></header>`;
 }
+const offlineBadge = () =>
+  `<i class="${offlineReady ? 'ready' : ''}"></i>${offlineReady ? 'Offline ready' : 'Preparing offline play'}`;
+const offlineDescription = () =>
+  offlineReady
+    ? 'Ready for offline play.'
+    : 'Offline files are being prepared. Keep this page open until it says Offline ready.';
+
 function render() {
   const file = current();
   if (!file) return;
@@ -567,7 +574,7 @@ function render() {
   const wasKeyOpen = Boolean(root.querySelector('.object-key[open]'));
   root.innerHTML = `${header()}<main class="page">
     <div class="breadcrumb"><button data-action="desk">Casebook</button><span class="crumb-separator">/</span><span>${escape(formatCase(file))}</span>
-      <span class="offline-state"><i class="${offlineReady ? 'ready' : ''}"></i>${offlineReady ? 'Offline ready' : 'Preparing offline play'}</span>
+      <span class="offline-state">${offlineBadge()}</span>
     </div>
     <header class="hero">${blueprint}<div class="hero-content">
       <div class="hero-kicker"><span></span>${escape(SETTINGS[p.setting][0])}</div>
@@ -785,7 +792,7 @@ function settings() {
     <label class="switch"><input type="checkbox" data-input="timer"${timer ? ' checked' : ''}> Display the timer</label>
     <label class="switch"><input type="checkbox" data-input="motion"${motion ? ' checked' : ''}> Subtle animations</label>
     <label class="switch"><input type="checkbox" data-input="assist"${assist ? ' checked' : ''}> Highlight possible squares automatically</label>
-    <h3>Device storage</h3><p>${offlineReady ? 'Ready for offline play.' : 'Offline files are being prepared. Keep this page open until it says Offline ready.'} All progress is stored on this device.</p>
+    <h3>Device storage</h3><p><span id="offline-description">${offlineDescription()}</span> All progress is stored on this device.</p>
     <div class="button-row">${!native ? `<button class="button secondary" data-action="install">Install app</button>` : ''}
     <button class="button secondary" data-action="export">Export backup</button><button class="button secondary" data-action="import">Import backup</button></div>
     ${newVersion ? '<button class="button secondary" data-action="refresh">Reload for update</button>' : ''}
@@ -1335,6 +1342,16 @@ setInterval(() => {
   }
 }, 1000);
 
+function updateOfflineStatus() {
+  const status = root.querySelector('.offline-state');
+  if (status) status.innerHTML = offlineBadge();
+  const description = dialog.querySelector('#offline-description');
+  if (description) description.textContent = offlineDescription();
+  const footer = root.querySelector('main footer');
+  if (newVersion && footer && !footer.querySelector('[data-action="refresh"]'))
+    footer.insertAdjacentHTML('beforeend', '<button data-action="refresh">Reload for update</button>');
+}
+
 async function offline() {
   if (native || !('serviceWorker' in navigator)) return;
   try {
@@ -1349,7 +1366,7 @@ async function offline() {
       const channel = new MessageChannel();
       channel.port1.onmessage = ({ data }) => {
         offlineReady = data?.ready === true;
-        render();
+        updateOfflineStatus();
         channel.port1.close();
       };
       controller.postMessage('verify', [channel.port2]);
@@ -1373,7 +1390,7 @@ async function offline() {
     });
   } catch {
     offlineReady = false;
-    render();
+    updateOfflineStatus();
   }
 }
 async function init() {
