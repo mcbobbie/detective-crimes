@@ -167,6 +167,11 @@ try {
   adb('shell', 'am', 'force-stop', '--user', '0', packageName);
   launch();
   web = await page();
+  assert.equal(
+    await web.evaluate("Boolean(document.querySelector('.solved-label'))"),
+    true,
+    'The restarted case should display its completed state.',
+  );
   const restored = await web.save();
   assert.equal(restored.active, fresh.active);
   assert.equal(restored.cases[fresh.active].solved, true);

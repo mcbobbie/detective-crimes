@@ -105,18 +105,21 @@ const difficultyOptions = (value = 0) =>
     (label, i) =>
       `<option value="${i}"${i === value ? ' selected' : ''}>${label}</option>`,
   ).join('');
-function persist(durable = false) {
-  save.revision = Math.max(Date.now(), save.revision + 1);
-  const text = serialize(save);
-  let mirrored = false;
+function mirrorSave(/** @type {string} */ text) {
   try {
     if (text.length < 1_600_000) {
       localStorage.setItem(SAVE_KEY, text);
-      mirrored = true;
+      return true;
     } else localStorage.removeItem(SAVE_KEY);
   } catch {
     /* IndexedDB remains available even if the quick recovery copy fills up. */
   }
+  return false;
+}
+function persist(durable = false) {
+  save.revision = Math.max(Date.now(), save.revision + 1);
+  const text = serialize(save);
+  const mirrored = mirrorSave(text);
   return writeJournal(text, undefined, durable)
     .then(() => {
       storageIssue = '';
@@ -136,16 +139,22 @@ async function loadSave() {
     readJournal(),
   ]);
   let corrupt = false;
+  const mirror = sources[0].status === 'fulfilled' ? sources[0].value : null;
+  let restored = mirror;
   for (const source of sources) {
     if (source.status !== 'fulfilled' || typeof source.value !== 'string')
       continue;
     try {
       const candidate = decode(source.value);
-      if (candidate.revision >= save.revision) save = candidate;
+      if (candidate.revision >= save.revision) {
+        save = candidate;
+        restored = source.value;
+      }
     } catch {
       corrupt = true;
     }
   }
+  if (typeof restored === 'string' && restored !== mirror) mirrorSave(restored);
   if (corrupt && !save.active)
     notice =
       'Saved progress could not be read. You can restore a backup from Settings.';

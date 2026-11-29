@@ -416,6 +416,7 @@ test('training checks answers, launches a practice case, and restores IndexedDB 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('#clock')).toHaveCount(0);
   await expect(square(page, cell)).toHaveClass(/selected-cell/);
+  expect((await active(page)).file.board.placements[0]).toBe(cell);
 });
 
 test('a locally validated reserve survives an offline restart', async ({
