@@ -29,6 +29,7 @@ import {
 } from './store.mjs';
 import { icon, avatar, blueprint } from './art.mjs';
 import { readJournal, writeJournal } from './journal.mjs';
+import { boardGestures } from './gestures.mjs';
 
 const root = /** @type {HTMLElement} */ (document.querySelector('#app'));
 const dialog = /** @type {HTMLDialogElement} */ (
@@ -79,7 +80,7 @@ let newVersion = false;
 let nativeInstall = /** @type {any} */ (null);
 let levelChoice = 0;
 let selected = 0;
-let mode = 'place';
+let mode = 'note';
 let zoom = 0;
 let clueView = 'clues';
 let cluesOpen = true;
@@ -178,7 +179,7 @@ function showCase(
   save.cases[key] ??= newCase(puzzle, gameMode);
   save.active = key;
   selected = 0;
-  mode = 'place';
+  mode = 'note';
   zoom = 0;
   clueView = 'clues';
   cluesOpen = true;
@@ -418,7 +419,15 @@ function board(/** @type {import('./store.mjs').Case} */ file) {
             : marked
               ? `<span class="mark">${icon('cross')}</span>`
               : notes.length
-                ? `<span class="candidates">${notes.map((person) => `<i title="${escape(p.people[person].name)}">${escape(p.people[person].name[0])}${escape(p.people[person].name.split(' ')[1]?.[0] ?? '')}</i>`).join('')}</span>`
+                ? `<span class="candidates" aria-hidden="true">${notes
+                    .slice(0, 3)
+                    .map(
+                      (person) =>
+                        `<span class="candidate-portrait" title="${escape(p.people[person].name)}">${avatar(p.people[person].portrait)}</span>`,
+                    )
+                    .join(
+                      '',
+                    )}${notes.length > 3 ? `<span class="candidate-overflow">+${notes.length - 3}</span>` : ''}</span>`
                 : '<span class="floor-dot"></span>';
       const description = [
         coordinate(i, n),
@@ -432,7 +441,7 @@ function board(/** @type {import('./store.mjs').Case} */ file) {
       ]
         .filter(Boolean)
         .join(', ');
-      return `<button data-action="cell" data-id="${i}" class="tile room-${cell.room} ${style}" aria-label="${escape(description)}"${disabled(Boolean(cell.object) || file.paused || file.solved)}>${label ? `<span class="room-label">${escape(p.rooms[cell.room])}</span>` : ''}${content}</button>`;
+      return `<button data-action="cell" data-id="${i}" data-occupied="${occupant >= 0}" class="tile room-${cell.room} ${style}" aria-label="${escape(description)}"${disabled(Boolean(cell.object) || file.paused || file.solved)}>${label ? `<span class="room-label">${escape(p.rooms[cell.room])}</span>` : ''}${content}</button>`;
     })
     .join('')}</div></div></div>`;
 }
@@ -444,7 +453,7 @@ function roster(/** @type {import('./store.mjs').Case} */ file) {
         person,
         i,
       ) => `<button class="person-card${selected === i ? ' selected' : ''}${file.puzzle.clues[clueFocus]?.people.includes(i) || activeHint?.person === i ? ' related' : ''}" data-action="person" data-id="${i}"${pressed(selected === i)} aria-label="${escape(person.name)}, ${escape(person.role)}">
-  ${avatar(person.portrait, i === 0)}<span><strong>${escape(firstName(person.name))}</strong><small>${escape(person.role)}</small></span>${file.board.placements[i] !== null ? `<span class="person-placed">${icon('check')}</span>` : ''}</button>`,
+  <span class="portrait-handle"${file.paused || file.solved ? '' : ` data-note-drag="${i}"`}>${avatar(person.portrait, i === 0)}</span><span><strong>${escape(firstName(person.name))}</strong><small>${escape(person.role)}</small></span>${file.board.placements[i] !== null ? `<span class="person-placed">${icon('check')}</span>` : ''}</button>`,
     )
     .join('')}</div>`;
 }
@@ -461,13 +470,14 @@ function scene(/** @type {import('./store.mjs').Case} */ file) {
     <div class="panel-heading"><div class="heading-group"><span class="heading-icon">${icon('target')}</span><div><h2 id="scene-title">Crime scene</h2><p>${file.puzzle.size} × ${file.puzzle.size} floor plan</p></div></div>
     <div class="icon-group">${instrument('zoom-out', 'minus', 'Zoom out', zoom === 0)}${instrument('zoom-in', 'plus', 'Zoom in', zoom === 2)}</div></div>
     <div class="scene-body">
+      ${roster(file)}
+      ${locked ? '' : `<p class="gesture-help">Drag a portrait to mark a possibility. Hold a square to place <strong>${escape(firstName(file.puzzle.people[selected].name))}</strong>.</p>`}
       <div class="drawing">
       ${board(file)}
       ${file.paused ? `<div class="paused"><strong>Investigation paused</strong><button class="button primary" data-action="pause">Resume case</button></div>` : ''}
       </div>
       <div class="legend" aria-label="Rooms">${roomTags(file.puzzle)}</div>
       <details class="object-key"><summary>Furniture key</summary><div class="legend">${OBJECTS.map((name) => `<button class="legend-button" data-action="object" data-object="${name}"${pressed(objectFocus === name)}>${icon(/** @type {any} */ (name))}${name}</button>`).join('')}</div></details>
-      ${roster(file)}
       <div class="toolbar" aria-label="Placement tools">
         <div class="tool-set">${[
           ['place', 'pin', 'Place'],
@@ -1035,6 +1045,28 @@ function changePuzzle(/** @type {()=>void} */ change) {
   persist();
   render();
 }
+boardGestures(root, (cell, person) => {
+  const file = current();
+  if (!file || file.paused || file.solved || dialog.open) return;
+  if (file.board.placements.includes(cell)) return;
+  if (person !== undefined) {
+    const changedSelection = selected !== person;
+    selected = person;
+    if (file.board.notes[cell]?.includes(person)) {
+      if (changedSelection) render();
+      return;
+    }
+  }
+  changePuzzle(() =>
+    applyCell(
+      file,
+      cell,
+      person ?? selected,
+      person === undefined ? 'place' : 'note',
+    ),
+  );
+});
+
 document.addEventListener('click', (event) => {
   if (event.target instanceof Element && event.target.closest('.brand')) {
     event.preventDefault();
@@ -1188,7 +1220,7 @@ document.addEventListener('click', (event) => {
     render();
   } else if (action === 'person') {
     selected = i;
-    if (mode === 'mark' || mode === 'erase') mode = 'place';
+    if (mode === 'mark' || mode === 'erase') mode = 'note';
     render();
   } else if (action === 'candidates') {
     candidateView = !candidateView;

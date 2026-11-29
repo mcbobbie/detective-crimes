@@ -148,6 +148,7 @@ try {
     /Hint 1 of 3/,
   );
   const [answer] = exhaustive(puzzle).solutions;
+  await web.click('[data-action=mode][data-mode=place]');
   for (const [person, cell] of answer.entries()) {
     await web.click(`[data-action=person][data-id="${person}"]`);
     await web.click(`[data-action=cell][data-id="${cell}"]`);

@@ -11,7 +11,7 @@ Deductive Crimes is a spatial logic game for Android and the web. Reconstruct a 
 - **Training** offers four interactive lessons and targeted practice cases.
 - **Cold cases** lets you replay cases from your completed records.
 
-Select a person and tap an empty square to place them. Tap their square again to pick up the marker, or choose a new square to move it. **Notes** toggles individual candidate markers, **Mark** rules a square out, and **Erase** clears a square. Tap clue text to highlight relevant objects or people. Tap the numbered control beside a clue to cross it out.
+Drag a portrait onto an empty square to note a possible location. To place someone, select their portrait and hold an empty square until it has a solid outline, then release. A quick tap adds or removes a note in **Notes** mode. Choose **Place** for tap or keyboard placement, **Mark** to rule a square out, and **Erase** to clear a square. Tap clue text to highlight relevant objects or people. Tap the numbered control beside a clue to cross it out.
 
 The **Case rules** tab defines all spatial measurements. **Get hint** advances through a clue, an explanation and the exact deduction. **Check case** asks for your accusation after all people are placed.
 

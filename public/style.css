@@ -468,7 +468,11 @@ footer button {
 }
 .drawing {
   position: relative;
-  background: var(--soft);
+  background: radial-gradient(
+    ellipse at 50% 0%,
+    var(--surface),
+    var(--soft) 72%
+  );
   border: 1px solid var(--hair);
   border-radius: 8px;
   padding: 12px 15px 14px;
@@ -524,11 +528,15 @@ footer button {
   min-width: 0;
   min-height: 0;
   background: var(--room-color);
+  background-image: linear-gradient(135deg, #ffffff20, transparent 62%);
   border: 1px solid var(--cell-line);
   padding: 0;
   display: grid;
   place-items: center;
   overflow: hidden;
+  container-type: inline-size;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 .tile.wall-top {
   border-top: 3px solid var(--wall);
@@ -621,6 +629,10 @@ footer button {
   max-width: 53px;
   filter: drop-shadow(0 2px 2px #0003);
 }
+.tile[data-occupied='true'] .portrait {
+  border: 1px solid var(--surface);
+  box-shadow: 0 2px 5px #1426283d;
+}
 .tile.highlight-cell {
   box-shadow: inset 0 0 0 2px #ad743a;
 }
@@ -649,17 +661,51 @@ footer button {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  margin-top: 14%;
+  gap: clamp(1px, 4cqw, 3px);
+  margin-top: 8%;
   padding: 2px;
 }
-.candidates i {
-  font-style: normal;
-  font-size: 9px;
-  border-radius: 2px;
+.candidate-portrait {
+  display: grid;
+  place-items: center;
+  width: clamp(8px, 34cqw, 22px);
+  aspect-ratio: 1;
+  border: 1px dashed var(--active);
+  border-radius: 50%;
+  background: var(--active-soft);
+}
+.tile .candidate-portrait .portrait {
+  width: 80%;
+  max-width: none;
+  max-height: none;
+  opacity: 0.83;
+}
+.candidate-overflow {
+  padding-inline: 1px;
+  border-radius: 3px;
+  color: var(--active);
+  background: var(--active-soft);
+  font-size: clamp(7px, 21cqw, 11px);
   font-weight: 780;
-  padding: 1px 2px;
-  background: var(--surface);
+}
+.tile.gesture-target {
+  outline: 2px dashed var(--active);
+  outline-offset: -4px;
+}
+.tile.gesture-hold {
+  outline: 2px solid var(--active);
+  outline-offset: -4px;
+}
+.gesture-portrait {
+  position: fixed;
+  z-index: 20;
+  left: var(--drag-x);
+  top: var(--drag-y);
+  width: 38px;
+  height: 38px;
+  transform: translate(-50%, calc(-100% - 6px));
+  pointer-events: none;
+  box-shadow: 0 3px 12px #14262860;
 }
 .paused {
   position: absolute;
@@ -752,6 +798,15 @@ footer button {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
+.gesture-help {
+  margin: 8px 0 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.gesture-help strong {
+  color: var(--ink);
+}
 .person-card {
   display: flex;
   align-items: center;
@@ -781,6 +836,20 @@ footer button {
 .portrait.victim {
   outline: 1px solid #b77264;
   outline-offset: 1px;
+}
+.portrait-handle {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.portrait-handle[data-note-drag] {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.portrait-handle[data-note-drag]:active {
+  cursor: grabbing;
 }
 .person-card > span {
   min-width: 0;

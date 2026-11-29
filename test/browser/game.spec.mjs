@@ -28,6 +28,7 @@ async function loaded(page) {
   ).toBeVisible();
 }
 async function solve(page, puzzle) {
+  await page.getByRole('button', { name: 'Place', exact: true }).click();
   const [answer] = exhaustive(puzzle).solutions;
   for (const [index, cell] of answer.entries()) {
     await person(page, index).click();
@@ -340,6 +341,7 @@ test('a new service worker precaches a new shell while preserving the existing s
     ).toBeVisible();
     const before = await active(page);
     const cell = before.file.puzzle.cells.findIndex((c) => !c.object);
+    await page.getByRole('button', { name: 'Place', exact: true }).click();
     await square(page, cell).click();
     updated = true;
     await page.evaluate(async () => {
@@ -394,6 +396,7 @@ test('training checks answers, launches a practice case, and restores IndexedDB 
   const before = await active(page);
   expect(before.file.puzzle.level).toBe(4);
   const cell = before.file.puzzle.cells.findIndex((c) => !c.object);
+  await page.getByRole('button', { name: 'Place', exact: true }).click();
   await square(page, cell).click();
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
   await page.getByLabel('Appearance').selectOption('dark');
@@ -458,4 +461,90 @@ test('a locally validated reserve survives an offline restart', async ({
   await page.getByRole('button', { name: 'Generate case', exact: true }).click();
   expect((await active(page)).key).toBe(reservedSeed);
   await context.close();
+});
+
+test('touch drag adds a candidate and holding commits the selected person', async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    viewport: { width: 393, height: 873 },
+    isMobile: true,
+    hasTouch: true,
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(baseURL);
+    await loaded(page);
+    const { file } = await active(page);
+    const open = file.puzzle.cells.flatMap((cell, i) =>
+      cell.object ? [] : [i],
+    );
+    const [first, second] = open;
+    const blocked = file.puzzle.cells.findIndex((cell) => cell.object);
+    await page.locator('.scene').evaluate((scene) => scene.scrollIntoView());
+    const cdp = await context.newCDPSession(page);
+    const center = async (locator) => {
+      const box = await locator.boundingBox();
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    async function touch(type, point) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: point ? [point] : [],
+      });
+    }
+    async function drop(personIndex, cell) {
+      const from = await center(
+        page.locator(`[data-note-drag="${personIndex}"]`),
+      );
+      const to = await center(square(page, cell));
+      await touch('touchStart', from);
+      await touch('touchMove', {
+        x: (from.x + to.x) / 2,
+        y: (from.y + to.y) / 2,
+      });
+      await touch('touchMove', to);
+      if (cell !== blocked)
+        await expect(square(page, cell)).toHaveClass(/gesture-target/);
+      await touch('touchEnd');
+    }
+    await square(page, second).tap();
+    expect((await active(page)).file.board.notes[second]).toEqual([0]);
+    expect((await active(page)).file.board.placements[0]).toBeNull();
+
+    await drop(1, first);
+    await expect(
+      square(page, first).locator('.candidate-portrait'),
+    ).toHaveCount(1);
+    expect((await active(page)).file.board.notes[first]).toEqual([1]);
+    await drop(1, first);
+    await drop(1, blocked);
+    expect((await active(page)).file.board.notes[first]).toEqual([1]);
+    expect((await active(page)).file.board.notes[blocked]).toBeUndefined();
+    expect((await active(page)).file.board.placements[1]).toBeNull();
+
+    await expect(page.locator('.gesture-help strong')).toHaveText(
+      file.puzzle.people[1].name.split(' ')[0],
+    );
+    await touch('touchStart', await center(square(page, first)));
+    await expect(square(page, first)).toHaveClass(/gesture-hold/);
+    await touch('touchEnd');
+    await expect
+      .poll(async () => (await active(page)).file.board.placements[1])
+      .toBe(first);
+    expect((await active(page)).file.board.notes[first]).toBeUndefined();
+    await expect(square(page, first).locator('.portrait')).toHaveCount(1);
+
+    await touch('touchStart', await center(square(page, first)));
+    await expect(square(page, first)).toHaveClass(/gesture-hold/);
+    await touch('touchEnd');
+    expect((await active(page)).file.board.placements[1]).toBe(first);
+
+    await page.getByRole('button', { name: 'Undo', exact: true }).click();
+    expect((await active(page)).file.board.placements[1]).toBeNull();
+    expect((await active(page)).file.board.notes[first]).toEqual([1]);
+  } finally {
+    await context.close();
+  }
 });
